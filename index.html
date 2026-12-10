@@ -49,7 +49,6 @@ li{padding:6px 0;overflow-wrap:anywhere}
 <h1>📦 INC11 Tote Tracker</h1>
 <div class="row">
 <button id="changeName" type="button">작업자 이름 선택</button>
-<button id="adminToggle" type="button">관리자 로그인</button>
 </div>
 <p id="status">Firebase 연결 준비 중</p>
 <section class="card">
@@ -73,20 +72,13 @@ li{padding:6px 0;overflow-wrap:anywhere}
 </div>
 <ul id="recent"></ul>
 </section>
-<section id="loginPanel" class="card hidden">
-<h3>관리자 로그인</h3>
-<input id="email" type="email" autocomplete="username" placeholder="관리자 이메일">
-<input id="password" type="password" autocomplete="current-password" placeholder="비밀번호">
-<button id="login" type="button" class="primary full">로그인</button>
-</section>
-<section id="adminPanel" class="card hidden">
+<section id="adminPanel" class="card">
 <h3>토트 등록</h3>
 <p><small>한 줄에 하나씩 입력하세요. 최대 100개까지 등록됩니다.</small></p>
 <textarea id="newTotes" rows="7" placeholder="T0001&#10;T0002&#10;T0003"></textarea>
 <button id="add" type="button" class="primary full">목록에 추가</button>
 <p><small>초기화 전에 CSV를 다운로드하세요.</small></p>
-<button id="reset" type="button" class="danger">전체 초기화</button>
-<button id="logout" type="button">로그아웃</button>
+<button id="reset" type="button" class="danger full">전체 초기화</button>
 </section>
 <dialog id="nameDialog">
 <h3>작업자 이름 선택</h3>
@@ -104,8 +96,7 @@ li{padding:6px 0;overflow-wrap:anywhere}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
-getAuth,onAuthStateChanged,signInAnonymously,
-signInWithEmailAndPassword,signOut
+getAuth,onAuthStateChanged,signInAnonymously
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
 getFirestore,collection,doc,onSnapshot,
@@ -121,8 +112,6 @@ const firebaseConfig = {
   messagingSenderId: "433846732444",
   appId: "1:433846732444:web:4a441da5d669ce9bd50f59"
 };
-/* 관리자 UID 입력 */
-const ADMIN_UID = "QPNaze84cxVl41erTgN0m9ioaKA2";
 
 const $=id=>document.getElementById(id);
 let auth,db,rows=[],pending=null,unsubscribe=null;
@@ -132,8 +121,8 @@ let busy=false;
 function message(text){
 $("status").textContent=text;
 }
-function isAdmin(){
-return Boolean(auth?.currentUser && auth.currentUser.uid===ADMIN_UID);
+function canWrite(){
+return Boolean(db && auth?.currentUser);
 }
 function render(){
 const ordered=[...rows].sort((a,b)=>
@@ -183,14 +172,6 @@ tote.id+" · "+(tote.confirmedBy||"-")+" · "+time;
 $("recent").append(li);
 }
 }
-function updateAdmin(){
-const admin=isAdmin();
-$("adminPanel").classList.toggle("hidden",!admin);
-if(admin){
-$("loginPanel").classList.add("hidden");
-}
-$("adminToggle").textContent=admin?"관리자 접속 중":"관리자 로그인";
-}
 
 function bindEvents(){
 $("changeName").onclick=()=>{
@@ -207,6 +188,9 @@ worker=name;
 localStorage.setItem("inc11-worker",name);
 $("changeName").textContent=name;
 $("nameDialog").close();
+if(rows.length){
+message("실시간 연결됨 · "+worker);
+}
 };
 $("search").oninput=render;
 $("no").onclick=()=>{
@@ -221,7 +205,7 @@ $("confirmDialog").close();
 $("nameDialog").showModal();
 return;
 }
-if(!db||!auth?.currentUser){
+if(!canWrite()){
 alert("Firebase 연결이 아직 준비되지 않았습니다.");
 return;
 }
@@ -254,50 +238,11 @@ $("confirmDialog").close();
 }
 };
 
-$("adminToggle").onclick=()=>{
-if(isAdmin()){
-$("adminPanel").classList.toggle("hidden");
-return;
-}
-const panel=$("loginPanel");
-const willShow=panel.classList.contains("hidden");
-panel.classList.toggle("hidden",!willShow);
-if(willShow){
-panel.scrollIntoView({behavior:"smooth",block:"center"});
-setTimeout(()=>$("email").focus(),250);
-}
-};
-
-$("login").onclick=async()=>{
-if(!auth){
-alert("Firebase 인증이 준비되지 않았습니다. 주소를 확인해 주세요.");
-return;
-}
-const email=$("email").value.trim();
-const password=$("password").value;
-if(!email||!password){
-alert("이메일과 비밀번호를 입력하세요.");
-return;
-}
-try{
-await signInWithEmailAndPassword(auth,email,password);
-$("password").value="";
-if(!isAdmin()){
-message("로그인은 되었으나 관리자 UID가 일치하지 않습니다.");
-alert("관리자 권한(UID)이 없는 계정입니다.");
-}
-}catch(e){
-alert("로그인 실패: "+e.message);
-}
-};
-
-$("logout").onclick=async()=>{
-if(!auth)return;
-await signOut(auth);
-};
-
 $("add").onclick=async()=>{
-if(!isAdmin())return;
+if(!canWrite()){
+alert("Firebase 연결이 아직 준비되지 않았습니다.");
+return;
+}
 const ids=[...new Set(
 $("newTotes").value
 .split(/[\n\r,\t ]+/)
@@ -346,7 +291,7 @@ alert("등록 실패: "+e.message);
 };
 
 $("reset").onclick=async()=>{
-if(!isAdmin()||!rows.length)return;
+if(!canWrite()||!rows.length)return;
 if(!confirm("전체 토트와 완료 기록을 삭제할까요?"))return;
 if(!confirm("복구할 수 없습니다. 정말 초기화할까요?"))return;
 try{
@@ -389,9 +334,8 @@ setTimeout(()=>URL.revokeObjectURL(url),1000);
 
 async function start(){
 bindEvents();
-if(firebaseConfig.apiKey==="PASTE_API_KEY"||
-ADMIN_UID==="PASTE_ADMIN_UID"){
-message("Firebase 연결정보와 관리자 UID를 입력해야 합니다.");
+if(firebaseConfig.apiKey==="PASTE_API_KEY"){
+message("Firebase 연결정보를 입력해야 합니다.");
 return;
 }
 try{
@@ -409,10 +353,8 @@ await signInAnonymously(auth);
 }catch(e){
 message("익명 로그인 오류: "+e.message);
 }
-updateAdmin();
 return;
 }
-updateAdmin();
 unsubscribe=onSnapshot(
 collection(db,"totes"),
 snapshot=>{
