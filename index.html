@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INC11 토트 찾기</title>
+<style>
+{box-sizing:border-box}
+body{margin:0;background:#f2f5fa;color:#17263d;font-family:Arial,sans-serif}
+main{max-width:750px;margin:auto;padding:12px}
+h1{font-size:22px;text-align:center}
+.card{background:white;border-radius:12px;padding:14px;margin:12px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stat{background:#eaf1fc;padding:10px;border-radius:10px}
+.stat strong{display:block;font-size:25px}
+input,textarea{width:100%;padding:12px;margin:6px 0;border:1px solid #bcc9d9;border-radius:8px;font-size:16px}
+button{padding:12px;border:0;border-radius:9px;font-size:15px;cursor:pointer}
+.primary{background:#1769cf;color:white}
+.danger{background:#b42335;color:white}
+.full{width:100%}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tote{background:#eaf1fc;border:1px solid #c5d6ee;min-height:55px;font-size:16px;font-weight:bold;overflow-wrap:anywhere}
+.progress{background:#dce5ef;height:10px;border-radius:10px;overflow:hidden}
+#bar{height:100%;background:#16865a;width:0}
+.hidden{display:none}
+.row{display:flex;gap:8px;align-items:center}
+.row>{flex:1}
+small{color:#65748a}
+dialog{border:0;border-radius:15px;padding:20px;width:90%;max-width:380px}
+dialog::backdrop{background:#0009}
+li{padding:6px 0;overflow-wrap:anywhere}
+#status{padding:10px;background:#fff2ce;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+@media(min-width:550px){.grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<h1>📦 INC11 토트 찾기</h1>
+<div class="row">
+<button id="changeName">작업자 이름 선택</button>
+<button id="adminToggle">관리자 로그인</button>
+</div>
+<p id="status">Firebase 연결 준비 중</p>
+<section class="card">
+<div class="stats">
+<div class="stat">전체<strong id="total">0</strong></div>
+<div class="stat">완료<strong id="done">0</strong></div>
+<div class="stat">남음<strong id="left">0</strong></div>
+</div>
+<p>완료율 <span id="percent">0%</span></p>
+<div class="progress"><div id="bar"></div></div>
+</section>
+<section class="card">
+<input id="search" placeholder="🔍 토트번호 검색">
+<p><small>토트번호를 터치하면 확인창이 나옵니다.</small></p>
+<div id="list" class="grid"></div>
+</section>
+<section class="card">
+<div class="row">
+<h3>최근 완료</h3>
+<button id="csv">CSV 다운로드</button>
+</div>
+<ul id="recent"></ul>
+</section>
+<section id="loginPanel" class="card hidden">
+<h3>관리자 로그인</h3>
+<input id="email" type="email" placeholder="관리자 이메일">
+<input id="password" type="password" placeholder="비밀번호">
+<button id="login" class="primary full">로그인</button>
+</section>
+<section id="adminPanel" class="card hidden">
+<h3>토트 등록</h3>
+<p><small>한 줄에 하나씩 입력하세요. 최대 100개까지 등록됩니다.</small></p>
+<textarea id="newTotes" rows="7" placeholder="T0001&#10;T0002&#10;T0003"></textarea>
+<button id="add" class="primary full">목록에 추가</button>
+<p><small>초기화 전에 CSV를 다운로드하세요.</small></p>
+<button id="reset" class="danger">전체 초기화</button>
+<button id="logout">로그아웃</button>
+</section>
+<dialog id="nameDialog">
+<h3>작업자 이름 선택</h3>
+<input id="worker" maxlength="30" placeholder="예: Jerry">
+<button id="saveName" class="primary full">입장</button>
+</dialog>
+<dialog id="confirmDialog">
+<h3 id="question"></h3>
+<div class="row">
+<button id="no">아니오</button>
+<button id="yes" class="primary">예, 찾았습니다</button>
+</div>
+</dialog>
+</main>
+<script type="module">
+import {initializeApp} from
+"https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js
+";
+import {
+getAuth,onAuthStateChanged,signInAnonymously,
+signInWithEmailAndPassword,signOut
+} from
+"https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js
+";
+import {
+getFirestore,collection,doc,onSnapshot,
+runTransaction,writeBatch,serverTimestamp
+} from
+"https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js
+";
+/* Firebase 연결정보 입력 /
+const firebaseConfig = {
+  apiKey: "AIzaSyBzK6D2VgrgZLehxxZkxwt3DKL8J-IvXqo",
+  authDomain: "inc11-tote-tracker.firebaseapp.com",
+  projectId: "inc11-tote-tracker",
+  storageBucket: "inc11-tote-tracker.firebasestorage.app",
+  messagingSenderId: "433846732444",
+  appId: "1:433846732444:web:4a441da5d669ce9bd50f59"
+};
+/ 관리자 UID 입력 /
+const ADMIN_UID = "QPNaze84cxVl41erTgN0m9ioaKA2";
+const $=id=>document.getElementById(id);
+let auth,db,rows=[],pending=null,unsubscribe=null;
+let worker=localStorage.getItem("inc11-worker")||"";
+let busy=false;
+function message(text){
+$("status").textContent=text;
+}
+function isAdmin(){
+return auth?.currentUser?.uid===ADMIN_UID;
+}
+function render(){
+const ordered=[...rows].sort((a,b)=>
+(a.order??0)-(b.order??0)||
+a.id.localeCompare(b.id)
+);
+const completed=ordered.filter(x=>x.status==="completed");
+const remaining=ordered.filter(x=>x.status!=="completed");
+$("total").textContent=rows.length;
+$("done").textContent=completed.length;
+$("left").textContent=remaining.length;
+const pct=rows.length?
+Math.round(completed.length/rows.length100):0;
+$("percent").textContent=pct+"%";
+$("bar").style.width=pct+"%";
+const search=$("search").value.trim().toLowerCase();
+$("list").replaceChildren();
+for(const tote of remaining.filter(x=>
+x.id.toLowerCase().includes(search)
+)){
+const button=document.createElement("button");
+button.className="tote";
+button.textContent=tote.id;
+button.onclick=()=>{
+pending=tote.id;
+$("question").textContent=tote.id+" 토트를 찾으셨습니까?";
+$("confirmDialog").showModal();
+};
+$("list").append(button);
+}
+if(!$("list").children.length){
+const p=document.createElement("p");
+p.textContent=search?"검색 결과가 없습니다.":"남은 토트가 없습니다.";
+$("list").append(p);
+}
+completed.sort((a,b)=>
+(b.confirmedAt?.seconds||0)-(a.confirmedAt?.seconds||0)
+);
+$("recent").replaceChildren();
+for(const tote of completed.slice(0,20)){
+const li=document.createElement("li");
+const time=tote.confirmedAt?.toDate?.()
+.toLocaleString("ko-KR")||"동기화 중";
+li.textContent=
+tote.id+" · "+(tote.confirmedBy||"-")+" · "+time;
+$("recent").append(li);
+}
+}
+function updateAdmin(){
+$("adminPanel").classList.toggle("hidden",!isAdmin());
+$("loginPanel").classList.add("hidden");
+$("adminToggle").textContent=
+isAdmin()?"관리자 접속 중":"관리자 로그인";
+}
+async function start(){
+if(firebaseConfig.apiKey==="PASTE_API_KEY"||
+ADMIN_UID==="PASTE_ADMIN_UID"){
+message("Firebase 연결정보와 관리자 UID를 입력해야 합니다.");
+return;
+}
+try{
+const app=initializeApp(firebaseConfig);
+auth=getAuth(app);
+db=getFirestore(app);
+onAuthStateChanged(auth,async user=>{
+if(unsubscribe){
+unsubscribe();
+unsubscribe=null;
+}
+if(!user){
+try{
+await signInAnonymously(auth);
+}catch(e){
+message("로그인 오류: "+e.message);
+}
+return;
+}
+updateAdmin();
+unsubscribe=onSnapshot(
+collection(db,"totes"),
+snapshot=>{
+rows=snapshot.docs.map(d=>({
+id:d.id,...d.data()
+}));
+render();
+message("실시간 연결됨 · "+(worker||"이름 미선택"));
+},
+error=>message("데이터 오류: "+error.message)
+);
+});
+if(!worker){
+$("nameDialog").showModal();
+}else{
+$("changeName").textContent=worker;
+}
+}catch(e){
+message("연결 오류: "+e.message);
+}
+}
+$("changeName").onclick=()=>{
+$("worker").value=worker;
+$("nameDialog").showModal();
+};
+$("saveName").onclick=()=>{
+const name=$("worker").value.trim();
+if(!name){
+alert("이름을 입력하세요.");
+return;
+}
+worker=name;
+localStorage.setItem("inc11-worker",name);
+$("changeName").textContent=name;
+$("nameDialog").close();
+};
+$("search").oninput=render;
+$("no").onclick=()=>{
+pending=null;
+$("confirmDialog").close();
+};
+$("yes").onclick=async()=>{
+if(busy)return;
+if(!worker){
+alert("먼저 이름을 선택하세요.");
+$("confirmDialog").close();
+$("nameDialog").showModal();
+return;
+}
+const id=pending;
+busy=true;
+$("yes").disabled=true;
+try{
+await runTransaction(db,async transaction=>{
+const ref=doc(db,"totes",id);
+const snapshot=await transaction.get(ref);
+if(!snapshot.exists()||
+snapshot.data().status!=="pending"){
+throw Error("이미 다른 작업자가 확인한 토트입니다.");
+}
+transaction.update(ref,{
+status:"completed",
+confirmedBy:worker,
+confirmedByUid:auth.currentUser.uid,
+confirmedAt:serverTimestamp()
+});
+});
+message(id+" 확인 완료");
+}catch(e){
+alert("확인 실패: "+e.message);
+}finally{
+busy=false;
+$("yes").disabled=false;
+pending=null;
+$("confirmDialog").close();
+}
+};
+$("adminToggle").onclick=()=>{
+if(!isAdmin()){
+$("loginPanel").classList.toggle("hidden");
+}
+};
+$("login").onclick=async()=>{
+try{
+await signInWithEmailAndPassword(
+auth,
+$("email").value.trim(),
+$("password").value
+);
+$("password").value="";
+if(!isAdmin()){
+message("관리자 UID가 일치하지 않습니다.");
+}
+}catch(e){
+alert("로그인 실패: "+e.message);
+}
+};
+$("logout").onclick=async()=>{
+await signOut(auth);
+};
+$("add").onclick=async()=>{
+if(!isAdmin())return;
+const ids=[...new Set(
+$("newTotes").value
+.split(/[\n\r,\t ]+/)
+.map(x=>x.trim())
+.filter(Boolean)
+)];
+if(!ids.length){
+alert("토트번호를 입력하세요.");
+return;
+}
+if(ids.some(x=>x.includes("/")||x.length>100)){
+alert("토트번호는 100자 이하이며 / 문자를 사용할 수 없습니다.");
+return;
+}
+const known=new Set(rows.map(x=>x.id));
+const fresh=ids.filter(x=>!known.has(x));
+if(rows.length+fresh.length>100){
+alert("최대 100개까지 등록할 수 있습니다.");
+return;
+}
+if(!fresh.length){
+alert("이미 등록된 번호입니다.");
+return;
+}
+if(!confirm(fresh.length+"개 토트를 등록할까요?")){
+return;
+}
+try{
+const batch=writeBatch(db);
+let order=Math.max(
+0,...rows.map(x=>Number(x.order)||0)
+)+1;
+for(const id of fresh){
+batch.set(doc(db,"totes",id),{
+status:"pending",
+order:order++,
+createdAt:serverTimestamp()
+});
+}
+await batch.commit();
+$("newTotes").value="";
+message(fresh.length+"개 등록 완료");
+}catch(e){
+alert("등록 실패: "+e.message);
+}
+};
+$("reset").onclick=async()=>{
+if(!isAdmin()||!rows.length)return;
+if(!confirm("전체 토트와 완료 기록을 삭제할까요?"))return;
+if(!confirm("복구할 수 없습니다. 정말 초기화할까요?"))return;
+try{
+const batch=writeBatch(db);
+for(const tote of rows){
+batch.delete(doc(db,"totes",tote.id));
+}
+await batch.commit();
+message("전체 초기화 완료");
+}catch(e){
+alert("초기화 실패: "+e.message);
+}
+};
+$("csv").onclick=()=>{
+const quote=value=>'"'+
+String(value??"").replaceAll('"','""')+'"';
+const data=[
+["토트번호","상태","확인자","확인자 UID","확인시간"],
+...rows.map(t=>[
+t.id,
+t.status,
+t.confirmedBy||"",
+t.confirmedByUid||"",
+t.confirmedAt?.toDate?.().toLocaleString("ko-KR")||""
+])
+];
+const csv="\ufeff"+
+data.map(row=>row.map(quote).join(",")).join("\r\n");
+const url=URL.createObjectURL(
+new Blob([csv],{type:"text/csv;charset=utf-8"})
+);
+const a=document.createElement("a");
+a.href=url;
+a.download="INC11-totes.csv";
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+start();
+</script>
+</body>
+</html>
