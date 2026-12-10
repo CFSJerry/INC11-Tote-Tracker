@@ -53,6 +53,11 @@ li{padding:6px 0;overflow-wrap:anywhere}
 </div>
 <p id="status">Firebase 연결 준비 중</p>
 <section class="card">
+<input id="search" placeholder="🔍 토트번호 검색">
+<p><small>토트번호를 터치하면 확인창이 나옵니다.</small></p>
+<div id="list" class="grid"></div>
+</section>
+<section class="card">
 <div class="stats">
 <div class="stat">전체<strong id="total">0</strong></div>
 <div class="stat">완료<strong id="done">0</strong></div>
@@ -60,11 +65,6 @@ li{padding:6px 0;overflow-wrap:anywhere}
 </div>
 <p>완료율 <span id="percent">0%</span></p>
 <div class="progress"><div id="bar"></div></div>
-</section>
-<section class="card">
-<input id="search" placeholder="🔍 토트번호 검색">
-<p><small>토트번호를 터치하면 확인창이 나옵니다.</small></p>
-<div id="list" class="grid"></div>
 </section>
 <section class="card">
 <div class="row">
