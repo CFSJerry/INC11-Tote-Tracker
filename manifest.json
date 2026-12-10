@@ -1,6 +1,6 @@
 {
-  "name": "Coupang INC11",
-  "short_name": "INC11",
+  "name": "INC11 Tote Tracker",
+  "short_name": "INC11 Tote Tracker",
   "start_url": "/INC11-Tote-Tracker/",
   "display": "standalone",
   "background_color": "#f2f5fa",
