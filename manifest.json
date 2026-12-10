@@ -1,0 +1,15 @@
+{
+  "name": "Coupang INC11",
+  "short_name": "INC11",
+  "start_url": "/INC11-Tote-Tracker/",
+  "display": "standalone",
+  "background_color": "#f2f5fa",
+  "theme_color": "#1769cf",
+  "icons": [
+    {
+      "src": "icon.jpg",
+      "sizes": "1254x1254",
+      "type": "image/jpeg"
+    }
+  ]
+}
