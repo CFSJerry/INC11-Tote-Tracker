@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>INC11 토트 찾기</title>
 <style>
-{box-sizing:border-box}
+*{box-sizing:border-box}
 body{margin:0;background:#f2f5fa;color:#17263d;font-family:Arial,sans-serif}
 main{max-width:750px;margin:auto;padding:12px}
 h1{font-size:22px;text-align:center}
@@ -24,7 +24,7 @@ button{padding:12px;border:0;border-radius:9px;font-size:15px;cursor:pointer}
 #bar{height:100%;background:#16865a;width:0}
 .hidden{display:none}
 .row{display:flex;gap:8px;align-items:center}
-.row>{flex:1}
+.row>*{flex:1}
 small{color:#65748a}
 dialog{border:0;border-radius:15px;padding:20px;width:90%;max-width:380px}
 dialog::backdrop{background:#0009}
@@ -91,22 +91,16 @@ li{padding:6px 0;overflow-wrap:anywhere}
 </dialog>
 </main>
 <script type="module">
-import {initializeApp} from
-"https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js
-";
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
 getAuth,onAuthStateChanged,signInAnonymously,
 signInWithEmailAndPassword,signOut
-} from
-"https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js
-";
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
 getFirestore,collection,doc,onSnapshot,
 runTransaction,writeBatch,serverTimestamp
-} from
-"https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js
-";
-/* Firebase 연결정보 입력 /
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+/* Firebase 연결정보 입력 */
 const firebaseConfig = {
   apiKey: "AIzaSyBzK6D2VgrgZLehxxZkxwt3DKL8J-IvXqo",
   authDomain: "inc11-tote-tracker.firebaseapp.com",
@@ -115,7 +109,7 @@ const firebaseConfig = {
   messagingSenderId: "433846732444",
   appId: "1:433846732444:web:4a441da5d669ce9bd50f59"
 };
-/ 관리자 UID 입력 /
+/* 관리자 UID 입력 */
 const ADMIN_UID = "QPNaze84cxVl41erTgN0m9ioaKA2";
 const $=id=>document.getElementById(id);
 let auth,db,rows=[],pending=null,unsubscribe=null;
@@ -138,7 +132,7 @@ $("total").textContent=rows.length;
 $("done").textContent=completed.length;
 $("left").textContent=remaining.length;
 const pct=rows.length?
-Math.round(completed.length/rows.length100):0;
+Math.round((completed.length/rows.length)*100):0;
 $("percent").textContent=pct+"%";
 $("bar").style.width=pct+"%";
 const search=$("search").value.trim().toLowerCase();
