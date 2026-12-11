@@ -146,9 +146,9 @@ x.id.toLowerCase().includes(search)
 const button=document.createElement("button");
 button.type="button";
 button.className="tote";
-button.textContent=tote.id.startsWith("123-RX")
-  ? tote.id.slice(6)
-  : tote.id;
+button.textContent=tote.id
+  .replace(/^123-RX/, "")
+  .replace(/-1$/, "");
 button.onclick=()=>{
 pending=tote.id;
 $("question").textContent=tote.id+" 토트를 찾으셨습니까?";
