@@ -28,7 +28,7 @@ button{padding:12px;border:0;border-radius:9px;font-size:15px;cursor:pointer;tou
 .danger{background:#b42335;color:white}
 .full{width:100%}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.tote{background:#eaf1fc;border:1px solid #c5d6ee;min-height:70px;font-size:14px;font-weight:bold;overflow-wrap:anywhere}
+.tote{background:#eaf1fc;border:1px solid #c5d6ee;min-height:70px;font-size:22px;font-weight:bold;overflow-wrap:anywhere}
 .progress{background:#dce5ef;height:10px;border-radius:10px;overflow:hidden}
 #bar{height:100%;background:#16865a;width:0}
 .hidden{display:none}
@@ -146,7 +146,9 @@ x.id.toLowerCase().includes(search)
 const button=document.createElement("button");
 button.type="button";
 button.className="tote";
-button.textContent=tote.id;
+button.textContent=tote.id.startsWith("123-RX")
+  ? tote.id.slice(6)
+  : tote.id;
 button.onclick=()=>{
 pending=tote.id;
 $("question").textContent=tote.id+" 토트를 찾으셨습니까?";
